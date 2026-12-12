@@ -1,0 +1,12 @@
+-- 016: Coming soon switch.
+-- Nothing to create: the switch is one row in public.site_settings (key 'launch'), and that table already exists with the right rules
+-- (anyone can read it, only admins can write it). Normally you change it in Admin → Settings → "Launch: Coming soon or Live".
+-- A missing row means the site is LIVE.
+--
+-- To hide the site right now, before you can sign in to the admin, run this in the SQL Editor:
+--   insert into public.site_settings (key, value) values ('launch', '{"mode":"coming_soon"}')
+--   on conflict (key) do update set value = excluded.value;
+--
+-- To reveal the site from here instead of the admin:
+--   insert into public.site_settings (key, value) values ('launch', '{"mode":"live"}')
+--   on conflict (key) do update set value = excluded.value;

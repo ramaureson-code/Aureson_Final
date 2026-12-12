@@ -13,7 +13,7 @@ const band = (c1: number, c2: number, y1 = 0, y2 = H) =>
   [[c1 - SLOPE * y1, y1], [c2 - SLOPE * y1, y1], [c2 - SLOPE * y2, y2], [c1 - SLOPE * y2, y2]].map((p) => p.join(',')).join(' ');
 
 /** The decorative stripes on the right, drawn as vector shapes so they stay sharp at any size. */
-function Stripes() {
+export function Stripes() {
   return (
     <svg aria-hidden className="hero5-stripes" viewBox={`0 0 420 ${H}`} preserveAspectRatio="xMaxYMin slice">
       <defs>

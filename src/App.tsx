@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import WhatsAppButton from './components/WhatsAppButton';
@@ -12,6 +12,10 @@ import { useSeo, type SeoProps } from './lib/seo';
 import { RouteCurtain, ScrollProgress } from './components/PageChrome';
 import { startSmooth, stopSmooth, toTop } from './lib/smooth';
 import { useState } from 'react';
+import { useAuth } from './lib/auth';
+import { useLaunch } from './lib/launch';
+import { isOpenPath } from '../shared/launch';
+import ComingSoon, { RevealOverlay } from './pages/ComingSoon';
 
 import Home from './pages/Home';
 const Shop = lazy(() => import('./pages/Shop'));
@@ -74,21 +78,25 @@ function Announcement() {
   );
 }
 
-export default function App() {
+/** The whole shop. `minimal` (site hidden, a page that stays open) drops the menu, header and footer; `preview` (site hidden, an admin is looking) adds a reminder. */
+function Site({ minimal = false, preview = false }: { minimal?: boolean; preview?: boolean }) {
   const location = useLocation();
   const isAdmin = location.pathname.startsWith('/admin');
+  const chrome = !isAdmin && !minimal;
   useEffect(() => { if (isAdmin) stopSmooth(); else startSmooth(); return () => stopSmooth(); }, [isAdmin]);
   return (
     <div className="flex min-h-app flex-col">
-      {!isAdmin && <Intro />}
+      {chrome && <Intro />}
       <Analytics />
       <ScrollProgress />
-      {!isAdmin && <RouteCurtain routeKey={location.pathname} />}
+      {chrome && <RouteCurtain routeKey={location.pathname} />}
       <ScrollToTop />
       <RouteSeo />
-      {!isAdmin && <Announcement />}
-      {!isAdmin && <Header />}
-      {!isAdmin && <ConfigNotice />}
+      {minimal && !isAdmin && <MinimalBar />}
+      {preview && !isAdmin && <PreviewBanner />}
+      {chrome && <Announcement />}
+      {chrome && <Header />}
+      {chrome && <ConfigNotice />}
       <main className="flex-1">
         {/* Route change: silver curtain wipe (RouteCurtain) + content rise. Opacity/transform only, so no layout shift. */}
           <motion.div key={isAdmin ? 'admin' : location.pathname}
@@ -131,8 +139,67 @@ export default function App() {
             </Suspense>
           </motion.div>
       </main>
-      {!isAdmin && <Footer />}
-      {!isAdmin && <WhatsAppButton />}
+      {chrome && <Footer />}
+      {chrome && <WhatsAppButton />}
     </div>
+  );
+}
+
+/** Slim top bar for the pages that stay open while the site is hidden (legal pages, staff sign-in). */
+function MinimalBar() {
+  return (
+    <div className="container-x flex items-center justify-between py-4">
+      <Link to="/" className="flex items-center gap-2"><img src="/logo-mark.png" alt="" className="h-8 w-auto" /><span className="font-display text-lg font-extrabold text-ink">Aureson</span></Link>
+      <Link to="/" className="text-sm font-semibold text-brand-600 hover:underline">Back</Link>
+    </div>
+  );
+}
+
+/** Shown to a signed-in admin while the site is hidden from everyone else. */
+function PreviewBanner() {
+  return (
+    <div role="status" className="fixed bottom-4 left-4 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-xs font-semibold text-white shadow-lift">
+      <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-amber-400" aria-hidden />
+      <span>Coming soon is ON. Visitors cannot see this site.</span>
+      <Link to="/admin/settings" className="shrink-0 rounded-full bg-white/15 px-3 py-1 hover:bg-white/25">Change</Link>
+    </div>
+  );
+}
+
+/** Plain splash while the launch setting is being read, so the shop never flashes before the Coming Soon page. */
+function Splash() {
+  return <div className="grid min-h-app place-items-center bg-pearl"><img src="/logo-mark.png" alt="" className="h-14 w-auto animate-pulse" /></div>;
+}
+
+/**
+ * Coming-soon gate (see shared/launch.ts). While the launch setting says coming_soon, visitors see only ComingSoon; the few pages
+ * in isOpenPath stay reachable; a signed-in admin sees the whole site. When the site opens, a visitor who was on the
+ * Coming Soon page gets a short reveal animation.
+ */
+export default function App() {
+  const { pathname } = useLocation();
+  const launch = useLaunch();
+  const { isAdmin: staff, loading: authLoading } = useAuth();
+  const hidden = launch.ready && launch.info.comingSoon;
+  const locked = hidden && !staff;
+  const sawLocked = useRef(false);
+  const [reveal, setReveal] = useState(false);
+  useEffect(() => {
+    if (!launch.ready) return;
+    if (locked) { sawLocked.current = true; return; }
+    if (sawLocked.current && !launch.info.comingSoon) {
+      sawLocked.current = false;
+      try { sessionStorage.setItem('aur.intro', '1'); } catch { /* storage blocked */ }   // the reveal replaces the brand intro
+      setReveal(true); const t = window.setTimeout(() => setReveal(false), 2200); return () => window.clearTimeout(t);
+    }
+  }, [launch.ready, locked, launch.info.comingSoon]);
+
+  if (!launch.ready || (hidden && authLoading)) return <Splash />;
+  if (locked && !isOpenPath(pathname)) return <ComingSoon info={launch.info} />;
+  return (
+    <>
+      <Site minimal={locked} preview={hidden && staff} />
+      <AnimatePresence>{reveal && <RevealOverlay key="reveal" />}</AnimatePresence>
+    </>
   );
 }

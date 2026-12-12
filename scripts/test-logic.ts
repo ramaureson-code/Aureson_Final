@@ -11,6 +11,7 @@ import { garmentFor } from '../src/lib/placeholder';
 import { SAMPLE_PRODUCTS, SIZES } from './sample-products';
 import { cld, imgSrcSet, imgUrl, isCloudinary, ogUrl, videoPoster, videoUrl, VIDEO_TX } from '../shared/media';
 import { cloudinarySignature } from '../server/cloudinary-sign';
+import { countdown, DEFAULT_HEADLINE, isOpenPath, parseLaunch } from '../shared/launch';
 import { collectUrls, mediaKind, migrate, parseSupabaseUrl, publicIdFor, replaceUrls, rollback, type Db, type Row } from '../shared/mediaMigrate';
 import { applyPinResult, matchState, parsePostalResponse, type PinResult } from '../src/lib/pincode';
 import { pincodeStateConflict } from '../shared/delivery';
@@ -379,6 +380,26 @@ t('pincode: with no trustworthy answer (incomplete, unknown, or service down) an
 });
 t('pincode: a found pincode whose state name matches none of ours clears a stale state instead of keeping the wrong one', () => {
   const a = applyPinResult({ city: '', state: '' }, none, FOUND('Tiruppur', 'Tamil Nadu')); const b = applyPinResult(a.next, a.memo, FOUND('Somewhere', null)); assert.deepEqual(b.next, { city: 'Somewhere', state: '' });
+});
+
+
+// ---- Coming soon mode ----
+t('launch: a missing or damaged setting means LIVE (nothing is ever hidden by accident)', () => {
+  for (const bad of [null, undefined, 'x', 42, [], {}, { mode: 'live' }, { mode: 'COMING_SOON' }, { mode: 'maybe' }]) assert.equal(parseLaunch(bad).comingSoon, false);
+  assert.equal(parseLaunch({ mode: 'coming_soon' }).comingSoon, true);
+});
+t('launch: date, headline and message are read safely and limited in length', () => {
+  const i = parseLaunch({ mode: 'coming_soon', launch_at: '2027-01-26T04:30:00.000Z', headline: '  Open\n soon.  ', message: 'x'.repeat(500) });
+  assert.equal(i.launchAt, Date.parse('2027-01-26T04:30:00.000Z')); assert.equal(i.headline, 'Open soon.'); assert.equal(i.message.length, 240);
+  assert.equal(parseLaunch({ mode: 'coming_soon', launch_at: 'not a date' }).launchAt, null); assert.equal(parseLaunch({ mode: 'coming_soon' }).headline, DEFAULT_HEADLINE);
+});
+t('launch: only staff sign-in, password reset, newsletter and the legal pages stay open while hidden', () => {
+  for (const ok of ['/staff-login', '/forgot-password', '/reset-password', '/newsletter', '/privacy-policy', '/terms', '/shipping-policy', '/returns-policy', '/cookies', '/admin', '/admin/settings', '/terms/']) assert.ok(isOpenPath(ok), ok);
+  for (const no of ['/', '/shop', '/product/x', '/cart', '/checkout', '/login', '/register', '/about', '/contact', '/reviews', '/administrator', '/staff-login-x']) assert.ok(!isOpenPath(no), no);
+});
+t('launch: the countdown splits into days, hours, minutes, seconds and never goes negative', () => {
+  assert.deepEqual(countdown(((2 * 24 + 3) * 3600 + 4 * 60 + 5) * 1000 + 999), { days: 2, hours: 3, minutes: 4, seconds: 5 });
+  assert.deepEqual(countdown(-5000), { days: 0, hours: 0, minutes: 0, seconds: 0 });
 });
 
 await Promise.all(pending);

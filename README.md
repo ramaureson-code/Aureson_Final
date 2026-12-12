@@ -213,3 +213,14 @@ Orders flagged **Needs attention** in Admin → Orders always explain why in the
 
 ### Still open (owner decisions, no code needed)
 Deleting a customer's account on request (add a line to the privacy policy about how to ask), what happens to files when a product is deleted (they stay in storage), Supabase backup plan, whether to keep the Admin cash-on-delivery option, alerts (nobody is notified of errors: someone should check Vercel's function logs daily, or add an alert), and per-product share previews (needs server rendering).
+
+
+## Coming soon mode
+
+Admin → Settings → **Launch: Coming soon or Live** hides the whole site behind a Coming Soon page and reveals it with one click.
+
+- While it is on, visitors see only the Coming Soon page (optional countdown to a date you set). Staff sign-in (`/staff-login`), password reset and the legal pages stay reachable; a signed-in admin sees the whole site (a small banner reminds them it is hidden).
+- Orders are refused by the server (`create-razorpay-order`), the sitemap is empty, and every page tells search engines and link previews "coming soon, do not index".
+- **Reveal the site now** opens it. People already on the Coming Soon page see a short "The wait is over." animation within 30 seconds.
+- The setting is one row in `site_settings` (key `launch`). No row means live. `supabase/migrations/016_launch_mode.sql` has SQL to switch it from the SQL Editor instead.
+- Preview without touching the database (development only): `npm run dev`, then `/?launch=coming_soon&at=2027-01-26T04:30:00Z`; add `&flip=6` to try the reveal.

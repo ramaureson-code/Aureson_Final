@@ -1,5 +1,5 @@
 import type { Handler } from './types.js';
-import { adminClient, env } from './_lib.js';
+import { adminClient, env, readLaunch } from './_lib.js';
 import { esc, siteUrl } from './_mail.js';
 
 const STATIC = ['/', '/shop', '/custom-tshirts', '/services', '/bulk-enquiry', '/reviews', '/about', '/faq', '/contact', '/shipping-policy', '/returns-policy', '/privacy-policy', '/terms', '/cookies'];
@@ -8,6 +8,8 @@ export const handler: Handler = async () => {
   const base = siteUrl();
   try {
     const db = adminClient(); void env;
+    // hidden behind the Coming Soon page: list nothing (short cache, so the full list appears within a minute of the reveal)
+    if ((await readLaunch(db).catch(() => null))?.comingSoon) return { statusCode: 200, headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, s-maxage=60' }, body: '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>' };
     const [{ data: products }, { data: cats }] = await Promise.all([
       db.from('products').select('slug, created_at, updated_at, image_urls').eq('is_active', true),
       db.from('categories').select('slug').eq('is_active', true),

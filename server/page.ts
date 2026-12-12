@@ -3,7 +3,8 @@
 // vercel.json routes page requests here: the normal index.html is fetched and its <head> is replaced with this page's own
 // title, description, canonical address, share picture and structured data. People never come through here.
 import type { Handler } from './types.js';
-import { adminClient } from './_lib.js';
+import { adminClient, readLaunch } from './_lib.js';
+import { parseLaunch } from '../shared/launch.js';
 import { esc, siteUrl } from './_mail.js';
 import { ogUrl } from '../shared/media.js';
 
@@ -33,12 +34,16 @@ export const handler: Handler = async (event) => {
   const path = raw.length > 200 ? '/' : raw;
   const host = event.headers['x-forwarded-host'] || event.headers.host || '';
   const origin = siteUrl() || (host ? `https://${host}` : '');
-  const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400' };
+  let launch = parseLaunch(null);
+  try { launch = await readLaunch(adminClient()); } catch (e) { console.error('launch read failed', e); }
+  const locked = launch.comingSoon;   // hidden behind the Coming Soon page: every address says "coming soon" and is not to be indexed
+  const headers = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': locked ? 'public, s-maxage=60' : 'public, s-maxage=3600, stale-while-revalidate=86400' };
 
   let title = ''; let desc = ''; let image = `${origin}/og.png`; let noindex = PRIVATE.test(path); let type = 'website'; const ld: unknown[] = [];
   try {
     const m = path.match(/^\/product\/([A-Za-z0-9_-]+)$/);
-    if (m) {
+    if (locked) { title = `Coming soon | ${NAME}`; desc = launch.message; noindex = true; }
+    else if (m) {
       const { data: p } = await adminClient().from('products').select('name, slug, description, meta_title, meta_description, image_urls, price, is_active, categories(name)').eq('slug', m[1]).eq('is_active', true).maybeSingle();
       if (p) {
         const pr = p as any;

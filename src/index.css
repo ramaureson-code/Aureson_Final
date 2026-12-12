@@ -767,3 +767,18 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-even
   .hero5-slash-a { width: 8vw; height: 13vw; }
   .hero5-slash-b { width: 10vw; height: 16vw; }
 }
+
+/* ==========================================================================
+   COMING SOON page (src/pages/ComingSoon.tsx): the home-page look (wall, big A, stripes, slashes) with a countdown.
+   ========================================================================== */
+.cs { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.cs .hero5-A { left: auto; right: 3%; top: 6%; height: 78%; }
+.cs-title { font-family: var(--ff-display); font-style: italic; font-weight: 900; font-size: clamp(3rem, 11vw, 6.2rem); line-height: .96; letter-spacing: -.015em; color: #0b0b0d; text-wrap: balance; }
+.cs-tile { display: grid; justify-items: center; min-width: 5.2rem; padding: .8rem 1rem .65rem; border-radius: 1.1rem; background: rgba(255,255,255,.78); border: 1px solid rgba(22,26,32,.1); box-shadow: 0 14px 30px -18px rgba(22,26,32,.45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.cs-num { font-family: var(--ff-display); font-style: italic; font-weight: 900; font-size: clamp(1.8rem, 6vw, 2.6rem); line-height: 1; font-variant-numeric: tabular-nums; color: #0b0b0d; }
+.cs-label { margin-top: .35rem; font-size: .65rem; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: #5a6472; }
+.cs-soon { font-family: var(--ff-display); font-style: italic; font-weight: 800; font-size: 1.25rem; color: #c91a24; animation: cs-pulse 1.8s ease-in-out infinite; }
+@keyframes cs-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .cs-soon { animation: none; } }
+@media (max-width: 639px) { .cs .hero5-slash { display: none; } }   /* on a phone the corner slashes would sit on the logo */
+@media (max-width: 480px) { .cs-tile { min-width: 4.2rem; padding: .65rem .75rem .55rem; } }

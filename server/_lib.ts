@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'node:crypto';
+import { parseLaunch, type LaunchInfo } from '../shared/launch.js';
 
 export const json = (statusCode: number, body: unknown) => ({
   statusCode,
@@ -59,4 +60,15 @@ export async function requireAdmin(db: SupabaseClient, headers: Record<string, s
   if (!user) return null;
   const { data: me } = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
   return me?.role === 'admin' ? user : null;
+}
+
+/** The Coming soon / Live setting (see shared/launch.ts). A missing row means live. Throws if the database cannot be read. */
+export async function readLaunch(db: SupabaseClient): Promise<LaunchInfo> {
+  const { data, error } = await db.from('site_settings').select('value').eq('key', 'launch').maybeSingle();
+  if (error) throw error;
+  return parseLaunch(data?.value ?? null);
+}
+/** True while the site is hidden behind the Coming Soon page. An unreadable setting counts as not hidden. */
+export async function launchLocked(db: SupabaseClient): Promise<boolean> {
+  try { return (await readLaunch(db)).comingSoon; } catch { return false; }
 }

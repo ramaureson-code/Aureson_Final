@@ -1,5 +1,5 @@
 import type { Handler } from './types.js';
-import { adminClient, env, fetchT, json, requireUser, rzpAuthHeader } from './_lib.js';
+import { adminClient, env, fetchT, json, launchLocked, requireAdmin, requireUser, rzpAuthHeader } from './_lib.js';
 import { buildQuote, QuoteError } from './_pricing.js';
 import { pincodeStateConflict } from '../shared/delivery.js';
 
@@ -12,6 +12,8 @@ export const handler: Handler = async (event) => {
     const db = adminClient();
     const user = await requireUser(db, event.headers);
     if (!user) return json(401, { error: 'Please sign in to place an order.' });
+    // while the site is hidden behind the Coming Soon page, nobody can place an order through the back door (an admin can, to test)
+    if ((await launchLocked(db)) && !(await requireAdmin(db, event.headers))) return json(403, { error: 'Our shop opens soon. Please check back shortly.' });
 
     const body = JSON.parse(event.body || '{}') as { items?: unknown; address?: InAddress; couponCode?: string };
     const a = body.address;
