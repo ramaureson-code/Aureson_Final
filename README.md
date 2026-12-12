@@ -219,7 +219,8 @@ Deleting a customer's account on request (add a line to the privacy policy about
 
 Admin → Settings → **Launch: Coming soon or Live** hides the whole site behind a Coming Soon page and reveals it with one click.
 
-- While it is on, visitors see only the Coming Soon page (optional countdown to a date you set). Staff sign-in (`/staff-login`), password reset and the legal pages stay reachable; a signed-in admin sees the whole site (a small banner reminds them it is hidden).
+- While it is on, visitors see only the Coming Soon page (optional countdown to a date you set). The legal pages stay reachable.
+- **Owner key** (recommended for a surprise): set a secret key in the same box. Then being an admin is NOT enough to see the site: someone who has your admin login (even your Gmail) sees only the Coming Soon page and cannot even reach `/staff-login` or `/admin`. You open it by clicking the logo 5 times quickly on the Coming Soon page and typing the key (remembered 24 hours on that browser; a banner offers "Lock this browser"). Only a salted PBKDF2 hash is stored, never the key. With no key set, any signed-in admin can see the site and `/staff-login` stays open.
 - Orders are refused by the server (`create-razorpay-order`), the sitemap is empty, and every page tells search engines and link previews "coming soon, do not index".
 - **Reveal the site now** opens it. People already on the Coming Soon page see a short "The wait is over." animation within 30 seconds.
 - The setting is one row in `site_settings` (key `launch`). No row means live. `supabase/migrations/016_launch_mode.sql` has SQL to switch it from the SQL Editor instead.

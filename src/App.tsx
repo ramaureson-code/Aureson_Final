@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { useAuth } from './lib/auth';
 import { useLaunch } from './lib/launch';
 import { isOpenPath } from '../shared/launch';
+import { useOwnerUnlock } from './lib/ownerUnlock';
 import ComingSoon, { RevealOverlay } from './pages/ComingSoon';
 
 import Home from './pages/Home';
@@ -79,7 +80,7 @@ function Announcement() {
 }
 
 /** The whole shop. `minimal` (site hidden, a page that stays open) drops the menu, header and footer; `preview` (site hidden, an admin is looking) adds a reminder. */
-function Site({ minimal = false, preview = false }: { minimal?: boolean; preview?: boolean }) {
+function Site({ minimal = false, preview = false, onLock }: { minimal?: boolean; preview?: boolean; onLock?: () => void }) {
   const location = useLocation();
   const isAdmin = location.pathname.startsWith('/admin');
   const chrome = !isAdmin && !minimal;
@@ -93,7 +94,7 @@ function Site({ minimal = false, preview = false }: { minimal?: boolean; preview
       <ScrollToTop />
       <RouteSeo />
       {minimal && !isAdmin && <MinimalBar />}
-      {preview && !isAdmin && <PreviewBanner />}
+      {preview && !isAdmin && <PreviewBanner onLock={onLock} />}
       {chrome && <Announcement />}
       {chrome && <Header />}
       {chrome && <ConfigNotice />}
@@ -156,12 +157,13 @@ function MinimalBar() {
 }
 
 /** Shown to a signed-in admin while the site is hidden from everyone else. */
-function PreviewBanner() {
+function PreviewBanner({ onLock }: { onLock?: () => void }) {
   return (
     <div role="status" className="fixed bottom-4 left-4 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-full bg-ink px-4 py-2.5 text-xs font-semibold text-white shadow-lift">
       <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-amber-400" aria-hidden />
       <span>Coming soon is ON. Visitors cannot see this site.</span>
       <Link to="/admin/settings" className="shrink-0 rounded-full bg-white/15 px-3 py-1 hover:bg-white/25">Change</Link>
+      {onLock && <button type="button" onClick={onLock} className="shrink-0 rounded-full bg-white/15 px-3 py-1 hover:bg-white/25">Lock this browser</button>}
     </div>
   );
 }
@@ -172,16 +174,19 @@ function Splash() {
 }
 
 /**
- * Coming-soon gate (see shared/launch.ts). While the launch setting says coming_soon, visitors see only ComingSoon; the few pages
- * in isOpenPath stay reachable; a signed-in admin sees the whole site. When the site opens, a visitor who was on the
- * Coming Soon page gets a short reveal animation.
+ * Coming-soon gate (see shared/launch.ts and shared/ownerKey.ts). While the launch setting says coming_soon, visitors see only ComingSoon
+ * (the legal pages stay open). Who sees the site anyway: with an owner key set, only a browser that typed the key (an admin login alone
+ * is NOT enough); with no key set, any signed-in admin. When the site opens, a visitor who was on the Coming Soon page gets a short reveal.
  */
 export default function App() {
   const { pathname } = useLocation();
   const launch = useLaunch();
   const { isAdmin: staff, loading: authLoading } = useAuth();
+  const keyRec = launch.info.preview;
+  const owner = useOwnerUnlock(keyRec);
   const hidden = launch.ready && launch.info.comingSoon;
-  const locked = hidden && !staff;
+  const canSee = !hidden || (keyRec ? owner.state === 'yes' : staff);
+  const locked = hidden && !canSee;
   const sawLocked = useRef(false);
   const [reveal, setReveal] = useState(false);
   useEffect(() => {
@@ -194,11 +199,11 @@ export default function App() {
     }
   }, [launch.ready, locked, launch.info.comingSoon]);
 
-  if (!launch.ready || (hidden && authLoading)) return <Splash />;
-  if (locked && !isOpenPath(pathname)) return <ComingSoon info={launch.info} />;
+  if (!launch.ready || (hidden && (keyRec ? owner.state === 'checking' : authLoading))) return <Splash />;
+  if (locked && !isOpenPath(pathname, !!keyRec)) return <ComingSoon info={launch.info} onUnlock={keyRec ? owner.unlock : undefined} />;
   return (
     <>
-      <Site minimal={locked} preview={hidden && staff} />
+      <Site minimal={locked} preview={hidden && canSee} onLock={hidden && keyRec ? owner.lock : undefined} />
       <AnimatePresence>{reveal && <RevealOverlay key="reveal" />}</AnimatePresence>
     </>
   );

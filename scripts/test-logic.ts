@@ -12,6 +12,7 @@ import { SAMPLE_PRODUCTS, SIZES } from './sample-products';
 import { cld, imgSrcSet, imgUrl, isCloudinary, ogUrl, videoPoster, videoUrl, VIDEO_TX } from '../shared/media';
 import { cloudinarySignature } from '../server/cloudinary-sign';
 import { countdown, DEFAULT_HEADLINE, isOpenPath, parseLaunch } from '../shared/launch';
+import { checkKey, makeKeyRecord, parseKeyRecord } from '../shared/ownerKey';
 import { collectUrls, mediaKind, migrate, parseSupabaseUrl, publicIdFor, replaceUrls, rollback, type Db, type Row } from '../shared/mediaMigrate';
 import { applyPinResult, matchState, parsePostalResponse, type PinResult } from '../src/lib/pincode';
 import { pincodeStateConflict } from '../shared/delivery';
@@ -393,13 +394,27 @@ t('launch: date, headline and message are read safely and limited in length', ()
   assert.equal(i.launchAt, Date.parse('2027-01-26T04:30:00.000Z')); assert.equal(i.headline, 'Open soon.'); assert.equal(i.message.length, 240);
   assert.equal(parseLaunch({ mode: 'coming_soon', launch_at: 'not a date' }).launchAt, null); assert.equal(parseLaunch({ mode: 'coming_soon' }).headline, DEFAULT_HEADLINE);
 });
-t('launch: only staff sign-in, password reset, newsletter and the legal pages stay open while hidden', () => {
+t('launch: with no owner key, staff sign-in, password reset and the admin stay open; legal pages always do', () => {
   for (const ok of ['/staff-login', '/forgot-password', '/reset-password', '/newsletter', '/privacy-policy', '/terms', '/shipping-policy', '/returns-policy', '/cookies', '/admin', '/admin/settings', '/terms/']) assert.ok(isOpenPath(ok), ok);
   for (const no of ['/', '/shop', '/product/x', '/cart', '/checkout', '/login', '/register', '/about', '/contact', '/reviews', '/administrator', '/staff-login-x']) assert.ok(!isOpenPath(no), no);
+});
+t('launch: with an owner key set, the staff sign-in and the admin are hidden too (only the legal pages stay open)', () => {
+  for (const ok of ['/privacy-policy', '/terms', '/shipping-policy', '/returns-policy', '/cookies', '/newsletter']) assert.ok(isOpenPath(ok, true), ok);
+  for (const no of ['/staff-login', '/forgot-password', '/reset-password', '/admin', '/admin/settings', '/login', '/', '/shop']) assert.ok(!isOpenPath(no, true), no);
 });
 t('launch: the countdown splits into days, hours, minutes, seconds and never goes negative', () => {
   assert.deepEqual(countdown(((2 * 24 + 3) * 3600 + 4 * 60 + 5) * 1000 + 999), { days: 2, hours: 3, minutes: 4, seconds: 5 });
   assert.deepEqual(countdown(-5000), { days: 0, hours: 0, minutes: 0, seconds: 0 });
+});
+
+
+t('owner key: the right key opens, a wrong one does not, every record has its own salt, and the key is not stored', async () => {
+  const rec = await makeKeyRecord('three random words here');
+  assert.ok(await checkKey('three random words here', rec)); assert.ok(!(await checkKey('three random words herf', rec))); assert.ok(!(await checkKey('', rec))); assert.ok(!(await checkKey('x', null)));
+  const rec2 = await makeKeyRecord('three random words here'); assert.notEqual(rec.salt, rec2.salt); assert.notEqual(rec.hash, rec2.hash);
+  assert.ok(!JSON.stringify(rec).includes('random'));
+  assert.deepEqual(parseKeyRecord(rec), rec); assert.equal(parseKeyRecord({ salt: 'zz', hash: 'a', iter: 5 }), null); assert.equal(parseKeyRecord(null), null);
+  assert.equal(parseLaunch({ mode: 'coming_soon', preview: rec }).preview?.hash, rec.hash); assert.equal(parseLaunch({ mode: 'coming_soon', preview: { hash: 'x' } }).preview, null);
 });
 
 await Promise.all(pending);

@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 import { parseLaunch, type LaunchInfo } from '../../shared/launch';
+import { makeKeyRecord, type KeyRecord } from '../../shared/ownerKey';
 
 const LIVE: LaunchInfo = parseLaunch(null);
 const POLL_MS = import.meta.env.DEV && new URLSearchParams(window.location.search).get('flip') ? 1_000 : 30_000;
 
 const T0 = Date.now();
-/** Development only (`npm run dev`; removed from the production build): ?launch=coming_soon[&at=ISO][&flip=SECONDS] previews the Coming Soon
+/** Development only (`npm run dev`; removed from the production build): ?launch=coming_soon[&at=ISO][&flip=SECONDS][&ownerkey=KEY] previews the Coming Soon
  *  page without touching the database; flip=6 opens the site 6 seconds after the page loaded, to try the reveal. */
-function devOverride(): LaunchInfo | null {
+let devKey: Promise<KeyRecord> | null = null;
+async function devOverride(): Promise<LaunchInfo | null> {
   if (!import.meta.env.DEV) return null;
   const q = new URLSearchParams(window.location.search); const m = q.get('launch'); if (!m) return null;
-  const flip = Number(q.get('flip') || 0);
-  return parseLaunch({ mode: flip && Date.now() - T0 > flip * 1000 ? 'live' : m, launch_at: q.get('at') });
+  const flip = Number(q.get('flip') || 0); const k = q.get('ownerkey');
+  if (k) devKey ??= makeKeyRecord(k, 2000);   // a quick hash, for the preview only
+  return parseLaunch({ mode: flip && Date.now() - T0 > flip * 1000 ? 'live' : m, launch_at: q.get('at'), preview: k ? await devKey : null });
 }
 
 /** Reads the setting. Throws on any error, so a failed read is never mistaken for "no setting" (which means live). */
 async function read(): Promise<LaunchInfo> {
-  const dev = devOverride(); if (dev) return dev;
+  const dev = await devOverride(); if (dev) return dev;
   const { data, error } = await supabase.from('site_settings').select('value').eq('key', 'launch').maybeSingle();
   if (error) throw error;
   return parseLaunch(data?.value ?? null);

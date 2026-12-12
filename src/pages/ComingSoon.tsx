@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Instagram, Mail, MessageCircle, Phone } from 'lucide-react';
@@ -41,12 +41,31 @@ function NotifyForm() {
   );
 }
 
+/** The owner's way in: a small box that asks for the owner key (opened by clicking the logo five times, so nothing on the page shows it). */
+function OwnerDialog({ onUnlock, onClose }: { onUnlock: (key: string) => Promise<boolean>; onClose: () => void }) {
+  const [key, setKey] = useState(''); const [busy, setBusy] = useState(false); const [bad, setBad] = useState(false);
+  useEffect(() => { const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc); }, [onClose]);
+  const go = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setBad(false); const ok = await onUnlock(key); setBusy(false); if (!ok) { setBad(true); setKey(''); } };
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Owner access" className="fixed inset-0 z-[90] grid place-items-center bg-ink/60 p-4 backdrop-blur-sm" onClick={onClose}>
+      <form onSubmit={go} onClick={(e) => e.stopPropagation()} className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-lift">
+        <label htmlFor="owner-key" className="font-display text-sm font-bold uppercase tracking-widest text-ink">Owner access</label>
+        <input id="owner-key" type="password" autoFocus autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Owner key" className="mt-3 w-full rounded-xl border border-ink/15 px-4 py-3 text-sm focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-500/15" />
+        <p role="status" className="mt-2 min-h-[1.25rem] text-xs font-medium text-red-600">{bad ? 'That key is not right.' : ''}</p>
+        <div className="mt-2 flex justify-end gap-2"><button type="button" onClick={onClose} className="btn btn-ghost btn-sm">Cancel</button><button disabled={busy || !key} className="btn btn-dark btn-sm">{busy ? 'Checking…' : 'Open'}</button></div>
+      </form>
+    </div>
+  );
+}
+
 /**
  * The page everyone sees while the site is hidden (Admin → Settings → Launch). It wears the same look as the home page, shows a
  * countdown when a launch date is set, collects emails, and keeps the legal pages and contact details one click away.
  */
-export default function ComingSoon({ info }: { info: LaunchInfo }) {
+export default function ComingSoon({ info, onUnlock }: { info: LaunchInfo; onUnlock?: (key: string) => Promise<boolean> }) {
   const site = useSite();
+  const [asking, setAsking] = useState(false); const clicks = useRef<number[]>([]);
+  const logoClick = () => { if (!onUnlock) return; const now = Date.now(); clicks.current = [...clicks.current.filter((t) => now - t < 4000), now]; if (clicks.current.length >= 5) { clicks.current = []; setAsking(true); } };
   useSeo({ title: 'Coming soon', description: info.message, noindex: true });
   const now = useNow(info.launchAt !== null);
   const left = info.launchAt !== null ? info.launchAt - now : null;
@@ -60,11 +79,12 @@ export default function ComingSoon({ info }: { info: LaunchInfo }) {
     <div className="cs">
       <div aria-hidden className="hero5-bg"><span className="hero5-A" /><span className="hero5-floor" /></div>
       <Stripes />
+      {asking && onUnlock && <OwnerDialog onUnlock={onUnlock} onClose={() => setAsking(false)} />}
       <span aria-hidden className="hero5-slash hero5-slash-a" />
       <span aria-hidden className="hero5-slash hero5-slash-b" />
 
       <header className="container-x relative z-10 flex items-center justify-between py-6">
-        <div className="flex items-center gap-2.5 sm:ml-16 lg:ml-20">
+        <div className="flex items-center gap-2.5 sm:ml-16 lg:ml-20" onClick={logoClick}>
           <img src={site.logo} alt="" width={36} height={33} className="h-9 w-auto" />
           <span className="leading-none"><span className="block font-display text-xl font-extrabold tracking-wide text-ink">Aureson</span><span className="block text-xs font-medium text-brand-600">{site.tagline}</span></span>
         </div>
